@@ -1,0 +1,1100 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>TechCom Live AR</title>
+<script type="text/javascript" src="https://gc.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=OT30h1YSVkVvnwKMwjPtxM921-nF_cUWNCE7hctKMRaG3JyLpWucexP_bFH2ho5StgBuANE2whhBey5Zs77jkYDxpg1cg9Y8ut9mFOpUKmtLQwQmJQpYl9fLtCsL29631JjgUH_1YHqioOhOceZF1m2EgU2-4qgqzyzSasJORO1j8v2jX5UOE4gU7UbuRdbNm1_ckSHxkLXGllTRlTUHR6MXLbpPClCAzTbqxyhLW5YB29YllNGDRJfSySJpcCJ9xyYlSEeHJINGJKrGGujroiZ1D7zssHnpuzDR8m_3jiK517gTc_30JiPE0SwhJ-hy" charset="UTF-8"></script><link rel="stylesheet" crossorigin="anonymous" href="https://gc.kis.v2.scr.kaspersky-labs.com/E3E8934C-235A-4B0E-825A-35A08381A191/abn/main.css?attr=aHR0cHM6Ly9jb250cmlidXRpb24udXNlcmNvbnRlbnQuZ29vZ2xlLmNvbS9kb3dubG9hZD9jPUNneGlZWEprWDNOMGIzSmhaMlVTVUJJTmNtVnpjRzl1YzJWZlpHRjBZUm9fQ2pCbFpqbGxNemcwWkdJNFpqQXdabVJoTURBd05qWXlZVEUyWkRVek1UZGlOakF3WVdSbVpHSXpOVGt6WkRCa05EZ1NDeElIRVByOXF2R3hEQmdCJmZpbGVuYW1lPWluZGV4Lmh0bWwmb3BpPTEwMzEzNTA1MA"/><style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;color:#ffdbfc;font:14px/1.35 ui-monospace,Menlo,Consolas,monospace}
+#cam,#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+#cam{object-fit:cover;background:#1b0f1f}
+#cam.mirror{transform:scaleX(-1)}
+#overlay{position:fixed;inset:0;touch-action:none;user-select:none;-webkit-user-select:none}
+.tag,.bubble{position:absolute;left:0;top:0;pointer-events:none;white-space:nowrap}
+.tag{font-size:11px;padding:1px 5px;background:#3d253bcc;border-radius:3px}
+.bubble{white-space:normal;width:max-content;max-width:min(230px,62vw);background:#fff;color:#2b1830;border:2px solid #3d253b;border-radius:10px;padding:5px 9px;font-weight:600;text-align:center;box-shadow:0 3px 0 #0004}
+#setup{position:fixed;left:8px;right:8px;bottom:8px;max-height:58%;overflow:auto;max-width:430px;margin:0 auto;background:#1b0f1ff2;border:2px solid #9d6898;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:9px;z-index:5}
+h1{font-size:16px;color:#ff8fe6}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input[type=text],select{flex:1;min-width:0;background:#28182a;color:#ffdbfc;border:1px solid #9d6898;border-radius:7px;padding:9px;font:inherit}
+input[type=range]{flex:1;accent-color:#ff8fe6}
+button,.file{background:#3d253b;color:#ffdbfc;border:1px solid #9d6898;border-radius:7px;padding:9px 12px;font:inherit;cursor:pointer}
+button.main{background:#ff8fe6;color:#28182a;font-weight:700;font-size:16px;width:100%}
+button:disabled{opacity:.4;cursor:default}
+label.k{display:flex;gap:8px;align-items:center}
+label.k span{width:118px;flex:none}
+#status{font-size:12px;color:#ecdc80;min-height:1.2em}
+small{color:#d3a8cf}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<video id="cam" playsinline muted autoplay></video>
+<canvas id="gl"></canvas>
+<div id="overlay"></div>
+
+<div id="setup">
+  <h1>TechCom Live AR</h1>
+  <div class="row"><input type="text" id="user" placeholder="@tu_usuario de TikTok" autocomplete="off" autocapitalize="off"><button id="connect">Vincular</button></div>
+  <div id="status">Vincula tu live o usa el modo demo.</div>
+  <label class="k"><input type="checkbox" id="demo"> Modo demo (comentarios de prueba, sin live)</label>
+  <div class="row"><button id="camBtn">Activar cámara</button><select id="facing"><option value="environment">Cámara trasera</option><option value="user">Cámara frontal / webcam</option></select></div>
+  <label class="k"><span>Altura del piso</span><input type="range" id="pitch" min="8" max="75" value="32"></label>
+  <label class="k"><span>Distancia</span><input type="range" id="height" min="1.2" max="5" step="0.1" value="2.4"></label>
+  <label class="k"><span>Tamaño</span><input type="range" id="size" min="0.4" max="2" step="0.05" value="1"></label>
+  <label class="k"><span>Máx. personitas</span><input type="range" id="max" min="3" max="20" value="10"></label>
+  <label class="k"><input type="checkbox" id="gyro"> El piso se queda fijo al mover el celular (giroscopio)</label>
+  <label class="k"><input type="checkbox" id="mirror"> Imagen en espejo</label>
+  <label class="k"><input type="checkbox" id="names" checked> Mostrar nombres</label>
+  <label class="k"><input type="checkbox" id="voice" checked> Voces</label>
+  <div class="row">Objetos:
+    <label><input type="checkbox" data-obj="arcade" checked> Arcade</label>
+    <label><input type="checkbox" data-obj="tv" checked> Tele</label>
+    <label><input type="checkbox" data-obj="radio" checked> Radio</label>
+    <label><input type="checkbox" data-obj="pc"> PC</label>
+  </div>
+  <label class="file">+ Agregar modelo 3D (.glb)<input type="file" id="glb" accept=".glb" multiple hidden></label>
+  <small>Toca: aplastar · Mantén: dejar aplastada · Arrastra una personita: agarrar y lanzar · Desliza desde el piso: empujar. Al empezar se oculta todo; para volver, deja 3 dedos quietos 1 segundo (PC: tecla M).</small>
+  <button class="main" id="start" disabled>EMPEZAR</button>
+  <button id="xrBtn" hidden disabled>Empezar en AR real (detecta tu mesa o piso)</button>
+</div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+
+const $ = (id) => document.getElementById(id);
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+/* ================= DE TECHCOM PLACE: texturas, muebles y personitas ================= */
+const SHEET_SRC = "data:image/png;base64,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";
+// Texturas: 24 de las 3 primeras filas + mueble, ventana, puerta de elevador, umbral, túnel izq/der + 3 generadas (asfalto)
+const TILES = [];
+for (let r = 0; r < 3; r++) for (let c = 0; c < 8; c++) TILES.push([c * 16, r * 16]);
+TILES.push([0, 48], [16, 48], [48, 48], [64, 48], [0, 64], [16, 64]);
+
+const pack = (r, g, b) => ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
+const unpack = (c) => [c & 255, (c >> 8) & 255, (c >> 16) & 255];
+
+const hex2rgb = (h) => { const n = parseInt(String(h).replace("#", ""), 16) || 0; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+const rgb2hex = (c) => "#" + c.map(v => v.toString(16).padStart(2, "0")).join("");
+const packHex = (h) => pack(...hex2rgb(h));
+const hexOf = (c) => rgb2hex(unpack(c));
+
+const PRESETS = [
+  ["#ffdbfc", "#d3a8cf", "#9d6898", "#3d253b"], ["#ffe3d1", "#96d6be", "#509680", "#2a2b3d"],
+  ["#ffe0cc", "#9cc0f0", "#5678ba", "#262447"], ["#f3d2b5", "#ecdc80", "#b29642", "#3d2a1f"],
+  ["#c98f6b", "#f6ac8c", "#be6c58", "#3a1f1c"], ["#ffdbfc", "#b8a2f2", "#7662c0", "#2b2140"],
+  ["#8a5a44", "#f5f0e6", "#b5aca0", "#2a1a14"], ["#ffe7f6", "#3d253b", "#24131f", "#120a10"],
+];
+const C = (r, g, b) => ({ c: [r, g, b] });
+const M = { pink: C(255, 219, 252), mauve: C(211, 168, 207), plum: C(157, 104, 152), ink: C(61, 37, 59), deep: C(40, 24, 42), accent: C(255, 143, 230), black: C(22, 12, 24), lemon: C(236, 220, 128), sky: C(156, 192, 240), metal: C(190, 176, 196) };
+const T = (t) => ({ t }), S = (s) => ({ s });
+function rotE(v, rx, ry, rz) {
+  let [x, y, z] = v, t;
+  if (rx) { const c = Math.cos(rx), s = Math.sin(rx); t = y * c - z * s; z = y * s + z * c; y = t; }
+  if (rz) { const c = Math.cos(rz), s = Math.sin(rz); t = x * c - y * s; y = x * s + y * c; x = t; }
+  if (ry) { const c = Math.cos(ry), s = Math.sin(ry); t = x * c + z * s; z = -x * s + z * c; x = t; }
+  return [x, y, z];
+}
+const FACES = {
+  front: [[-1, 1, 1], [1, 1, 1], [1, -1, 1], [-1, -1, 1]], back: [[1, 1, -1], [-1, 1, -1], [-1, -1, -1], [1, -1, -1]],
+  right: [[1, 1, 1], [1, 1, -1], [1, -1, -1], [1, -1, 1]], left: [[-1, 1, -1], [-1, 1, 1], [-1, -1, 1], [-1, -1, -1]],
+  top: [[-1, 1, -1], [1, 1, -1], [1, 1, 1], [-1, 1, 1]], bottom: [[-1, -1, 1], [1, -1, 1], [1, -1, -1], [-1, -1, -1]],
+};
+const LIGHTDIR = (() => { const v = [-0.35, 0.8, 0.5], l = Math.hypot(...v); return v.map(a => a / l); })();
+function box(faces, o) {
+  const { x = 0, y = 0, z = 0, w, h, d, rx = 0, ry = 0, rz = 0, oy = 0 } = o;
+  for (const name in FACES) {
+    const mat = o[name] || o.all; if (!mat) continue;
+    const vs = FACES[name].map(([a, b, c]) => { const r = rotE([a * w / 2, b * h / 2 + oy, c * d / 2], rx, ry, rz); return [r[0] + x, r[1] + y, r[2] + z]; });
+    const e1 = vs[1].map((v, i) => v - vs[0][i]), e2 = vs[3].map((v, i) => v - vs[0][i]);
+    const n = [e2[1] * e1[2] - e2[2] * e1[1], e2[2] * e1[0] - e2[0] * e1[2], e2[0] * e1[1] - e2[1] * e1[0]];
+    const dot = (n[0] * LIGHTDIR[0] + n[1] * LIGHTDIR[1] + n[2] * LIGHTDIR[2]) / (Math.hypot(...n) || 1);
+    faces.push({ v: vs, mat, light: mat.s ? 1 : 0.5 + 0.5 * Math.max(0, dot) });
+  }
+}
+const MODELS = {
+  arcade: { label: "Arcade", size: 1.2, h: 1.08, build(cc = {}) { const mb = cc.body || M.mauve, mp = cc.trim || M.plum, mx = cc.acc || M.accent; const f = [];
+    box(f, { y: 0.3, w: 0.52, h: 0.6, d: 0.5, all: mb, left: T(2), right: T(2), front: T(24) });
+    box(f, { y: 0.79, z: -0.06, w: 0.52, h: 0.42, d: 0.38, all: mb, left: T(2), right: T(2), front: M.ink });
+    box(f, { y: 0.62, z: 0.2, w: 0.52, h: 0.05, d: 0.22, rx: 0.22, all: M.ink, top: mp });
+    box(f, { x: -0.11, y: 0.68, z: 0.2, w: 0.035, h: 0.09, d: 0.035, all: M.black });
+    box(f, { x: -0.11, y: 0.73, z: 0.2, w: 0.07, h: 0.06, d: 0.07, all: mx });
+    box(f, { x: 0.06, y: 0.66, z: 0.23, w: 0.06, h: 0.03, d: 0.06, all: M.lemon });
+    box(f, { x: 0.15, y: 0.66, z: 0.2, w: 0.06, h: 0.03, d: 0.06, all: M.sky });
+    box(f, { y: 0.83, z: 0.135, w: 0.44, h: 0.32, d: 0.02, rx: -0.12, all: M.deep, front: S("screen") });
+    box(f, { y: 1.03, z: 0.03, w: 0.54, h: 0.1, d: 0.42, all: mp, front: S("marquee") });
+    return f; } },
+  tv: { label: "Televisor", size: 1.0, h: 0.92, build() { const f = [];
+    box(f, { y: 0.18, w: 0.6, h: 0.36, d: 0.42, all: M.mauve, front: T(22), top: M.plum });
+    box(f, { y: 0.56, z: -0.02, w: 0.54, h: 0.4, d: 0.4, all: M.pink, left: M.mauve, right: M.mauve, back: M.plum });
+    box(f, { y: 0.56, z: -0.22, w: 0.4, h: 0.28, d: 0.12, all: M.plum });
+    box(f, { x: -0.06, y: 0.56, z: 0.185, w: 0.36, h: 0.3, d: 0.02, all: M.ink, front: S("screen") });
+    box(f, { x: 0.19, y: 0.64, z: 0.19, w: 0.07, h: 0.07, d: 0.03, all: M.ink, front: M.plum });
+    box(f, { x: 0.19, y: 0.53, z: 0.19, w: 0.07, h: 0.07, d: 0.03, all: M.ink, front: M.plum });
+    box(f, { x: 0.19, y: 0.44, z: 0.19, w: 0.08, h: 0.02, d: 0.02, all: S("led") });
+    box(f, { x: -0.09, y: 0.88, z: -0.02, w: 0.018, h: 0.32, d: 0.018, rz: 0.55, all: M.metal });
+    box(f, { x: 0.09, y: 0.88, z: -0.02, w: 0.018, h: 0.32, d: 0.018, rz: -0.55, all: M.metal });
+    box(f, { y: 0.77, z: -0.02, w: 0.1, h: 0.04, d: 0.08, all: M.ink });
+    return f; } },
+  radio: { label: "Radio", size: 0.95, h: 0.82, build() { const f = [];
+    box(f, { y: 0.34, w: 0.56, h: 0.04, d: 0.4, all: M.plum, top: T(13) });
+    for (const [lx, lz] of [[-0.24, -0.16], [0.24, -0.16], [-0.24, 0.16], [0.24, 0.16]]) box(f, { x: lx, y: 0.16, z: lz, w: 0.04, h: 0.32, d: 0.04, all: M.ink });
+    box(f, { y: 0.5, w: 0.5, h: 0.26, d: 0.16, all: M.mauve, top: M.pink, front: M.ink });
+    box(f, { x: -0.15, y: 0.48, z: 0.083, w: 0.16, h: 0.16, d: 0.01, all: S("spkL") });
+    box(f, { x: 0.15, y: 0.48, z: 0.083, w: 0.16, h: 0.16, d: 0.01, all: S("spkR") });
+    box(f, { y: 0.55, z: 0.083, w: 0.11, h: 0.06, d: 0.01, all: S("display") });
+    box(f, { y: 0.43, z: 0.083, w: 0.08, h: 0.04, d: 0.012, all: M.accent });
+    box(f, { x: -0.16, y: 0.67, w: 0.03, h: 0.08, d: 0.04, all: M.ink });
+    box(f, { x: 0.16, y: 0.67, w: 0.03, h: 0.08, d: 0.04, all: M.ink });
+    box(f, { y: 0.715, w: 0.35, h: 0.03, d: 0.04, all: M.ink });
+    box(f, { x: 0.2, y: 0.78, z: -0.05, w: 0.015, h: 0.36, d: 0.015, rz: -0.45, all: M.metal });
+    return f; } },
+};
+MODELS.pc = { label: "Computadora", size: 1.0, h: 0.95, build() { const f = [];
+    box(f, { y: 0.22, w: 0.74, h: 0.05, d: 0.46, all: M.plum, top: T(13) });
+    for (const [lx, lz] of [[-0.33, -0.19], [0.33, -0.19], [-0.33, 0.19], [0.33, 0.19]]) box(f, { x: lx, y: 0.1, z: lz, w: 0.04, h: 0.2, d: 0.04, all: M.ink });
+    box(f, { x: 0.26, y: 0.4, z: -0.02, w: 0.15, h: 0.3, d: 0.3, all: M.mauve, front: M.pink });
+    box(f, { x: 0.26, y: 0.46, z: 0.131, w: 0.1, h: 0.012, d: 0.01, all: M.ink }); box(f, { x: 0.26, y: 0.3, z: 0.131, w: 0.03, h: 0.03, d: 0.01, all: S("led") });
+    box(f, { x: -0.06, y: 0.27, z: -0.08, w: 0.1, h: 0.04, d: 0.1, all: M.mauve });
+    box(f, { x: -0.06, y: 0.55, z: -0.1, w: 0.46, h: 0.34, d: 0.08, all: M.pink, back: M.plum, left: M.mauve, right: M.mauve });
+    box(f, { x: -0.06, y: 0.55, z: -0.056, w: 0.4, h: 0.28, d: 0.012, all: M.deep, front: S("screen") });
+    box(f, { x: -0.06, y: 0.255, z: 0.12, w: 0.36, h: 0.02, d: 0.12, all: M.ink, top: M.mauve });
+    box(f, { x: 0.14, y: 0.255, z: 0.14, w: 0.05, h: 0.02, d: 0.07, all: M.ink, top: M.accent });
+    return f; } };
+
+for (const k in MODELS) MODELS[k].faces = MODELS[k].build();
+const SKIN_N = 32, TX = 0.05; // 1 píxel de la plantilla = 0,05 casillas
+const SKIN_PARTS = {
+  head: { u: 0, v: 0, w: 6, h: 6, d: 6, label: "Cabeza" },
+  body: { u: 0, v: 12, w: 6, h: 5, d: 3, label: "Torso" },
+  armR: { u: 24, v: 0, w: 2, h: 5, d: 2, label: "Brazo der." },
+  armL: { u: 24, v: 7, w: 2, h: 5, d: 2, label: "Brazo izq." },
+  legR: { u: 0, v: 20, w: 3, h: 5, d: 3, label: "Pierna der." },
+  legL: { u: 12, v: 20, w: 3, h: 5, d: 3, label: "Pierna izq." },
+};
+function partRects(p) {
+  const { u, v, w, h, d } = p;
+  return { top: [u + d, v, w, d], bottom: [u + d + w, v, w, d], left: [u, v + d, d, h], front: [u + d, v + d, w, h], right: [u + d + w, v + d, d, h], back: [u + 2 * d + w, v + d, w, h] };
+}
+function skinFromColors(cols) {
+  const [piel, ropa, pant, pelo] = cols.map(packHex), sh = (c, k) => { const r = unpack(c); return pack(...r.map(x => Math.round(x * k))); };
+  const a = new Uint32Array(SKIN_N * SKIN_N);
+  const put = (x, y, c) => { a[y * SKIN_N + x] = c; };
+  const fillR = (r, fn) => { const [x0, y0, w, h] = r; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) put(x0 + x, y0 + y, fn(x, y, w, h)); };
+  const H = partRects(SKIN_PARTS.head);
+  fillR(H.top, () => pelo); fillR(H.bottom, () => piel); fillR(H.back, (x, y) => y < 5 ? pelo : piel);
+  fillR(H.left, (x, y) => (y < 2 || (y < 4 && x < 3)) ? pelo : piel); fillR(H.right, (x, y) => (y < 2 || (y < 4 && x > 2)) ? pelo : piel);
+  fillR(H.front, (x, y) => y === 0 ? pelo : (y === 1 && (x === 0 || x === 5)) ? pelo : (y === 3 && (x === 1 || x === 4)) ? pelo : (y === 5 && (x === 2 || x === 3)) ? sh(piel, 0.85) : piel);
+  const B = partRects(SKIN_PARTS.body);
+  for (const k in B) fillR(B[k], (x, y) => y === 4 && k !== "top" && k !== "bottom" ? sh(ropa, 0.7) : ropa);
+  fillR(B.front, (x, y) => (y === 0 && (x === 2 || x === 3)) ? piel : y === 4 ? sh(ropa, 0.7) : ropa);
+  for (const arm of ["armR", "armL"]) { const A = partRects(SKIN_PARTS[arm]); for (const k in A) fillR(A[k], (x, y) => k === "bottom" ? piel : k === "top" ? ropa : y < 3 ? ropa : piel); }
+  for (const leg of ["legR", "legL"]) { const L = partRects(SKIN_PARTS[leg]); for (const k in L) fillR(L[k], (x, y) => k === "bottom" ? pelo : k === "top" ? pant : y < 4 ? pant : pelo); }
+  return a;
+}
+
+const walkPose = (sw) => ({ lR: sw, lL: -sw, aR: -sw * 0.8, aL: sw * 0.8 });
+// Animaciones por acción
+function poseOf(n, t) {
+  const a = n.act || (n.moving ? "walk" : "idle");
+  switch (a) {
+    case "walk": return walkPose(Math.sin((n.anim || 0) * 1.6) * 0.6);
+    case "coin": return { aR: -1.35 + Math.sin(t * 9) * 0.18, hx: 0.25 };
+    case "play": { const k = Math.sin(t * 19), j = Math.sin(t * 13 + 1); return { aR: -1.2 + k * 0.1, aL: -1.2 + j * 0.1, zR: 0.12, zL: -0.12, hx: 0.18 + Math.sin(t * 3) * 0.05, y: Math.abs(Math.sin(t * 6)) * 0.006 }; }
+    case "cheer": { const j = Math.abs(Math.sin(t * 8)); return { aR: -2.9, aL: -2.9, zR: -0.35 - j * 0.2, zL: 0.35 + j * 0.2, y: j * 0.09, lR: -j * 0.3, lL: -j * 0.3, hx: -0.2 }; }
+    case "sad": return { hx: 0.5, aR: 0.1, aL: 0.1, zR: 0.1, zL: -0.1, y: -0.005, hy: Math.sin(t * 1.5) * 0.25 };
+    case "wait": return { aR: -0.75, aL: -0.75, zR: 0.55, zL: -0.55, lR: -Math.max(0, Math.sin(t * 7)) * 0.25, hy: Math.sin(t * 0.7) * 0.5 };
+    case "wave": return { aR: -2.7, zR: -0.3 + Math.sin(t * 11) * 0.35, hx: -0.1 };
+    case "look": return { hx: -0.15, hy: Math.sin(t * 0.9) * 0.6, aR: Math.sin(t * 1.3) * 0.05 };
+    default: return { aR: Math.sin(t * 2) * 0.05, aL: -Math.sin(t * 2) * 0.05, y: Math.sin(t * 2) * 0.004 };
+  }
+}
+
+
+/* ================= DE TU ESTUDIO DE VOCES: síntesis por formantes ================= */
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/* ---------- VOCES (formantes) ---------- */
+const FORM = {
+  a: [800, 1250, 2600], e: [480, 1900, 2600], i: [290, 2300, 3100],
+  o: [520, 900, 2500], u: [330, 850, 2200]
+};
+
+const DEFAULT_VOICES = {
+  mitty: { name: 'Mitty', f0: 350, fs: 1.3, dur: 0.84, bits: 6, lp: 6400, gain: 1.15, bounce: 0.12, fall: 0.03, stress: 1.1, rise: 1.14 },
+  nox:   { name: 'Mr. Nox', f0: 80,  fs: 0.84, dur: 1.18, bits: 5, lp: 3300, gain: 1.4, bounce: 0, fall: 0.12, stress: 1.05, rise: 1 }
+};
+
+const NU = ['cero','uno','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce','trece','catorce','quince','dieciséis','diecisiete','dieciocho','diecinueve','veinte','veintiuno','veintidós','veintitrés','veinticuatro','veinticinco','veintiséis','veintisiete','veintiocho','veintinueve'];
+const ND = ['','','','treinta','cuarenta','cincuenta','sesenta','setenta','ochenta','noventa'];
+const NC = ['','ciento','doscientos','trescientos','cuatrocientos','quinientos','seiscientos','setecientos','ochocientos','novecientos'];
+function numEs(n) {
+  if (n < 30) return NU[n];
+  if (n < 100) { const d = Math.floor(n/10), u = n%10; return ND[d] + (u ? ' y ' + NU[u] : ''); }
+  if (n === 100) return 'cien';
+  if (n < 1000) return NC[Math.floor(n/100)] + (n%100 ? ' ' + numEs(n%100) : '');
+  if (n < 1e6) { const m = Math.floor(n/1000); return (m===1?'mil':numEs(m)+' mil') + (n%1000?' '+numEs(n%1000):''); }
+  return String(n).split('').map(d => NU[+d]).join(' ');
+}
+
+const DICT = {
+  mitty:'miti', nox:'noks', mr:'mister', rocketbrowse:'roket brauss', rocket:'roket',
+  techcom:'tek kom', os:'o ese', kb:'kilobaits', ok:'okei', bios:'bios',
+  exe:'exe', txt:'te equis te', dos:'dos', pc:'pe ce'
+};
+
+function normText(text) {
+  let t = String(text).toLowerCase().replace(/[¡¿]/g,'').replace(/\.{2,}|…/g,'.');
+  t = t.replace(/\d+/g, m => ' ' + (m.length > 6 ? m.split('').map(d => NU[+d]).join(' ') : numEs(+m)) + ' ');
+  t = t.replace(/[a-z]+/g, w => DICT[w] || w);
+  t = t.replace(/[^a-zñáéíóúü.,;:!?\s]/g,' ').replace(/\s+/g,' ').trim();
+  return t;
+}
+
+const FUNC = new Set(['de','la','el','y','en','a','un','que','se','su','mi','tu','los','las','con','por','para','del','al','o','e','u','lo','le','me','te','nos','es']);
+
+function wordToks(w) {
+  w = w.replace(/qu([eiéí])/g,'k$1').replace(/gu([eiéí])/g,'g$1').replace(/gü/g,'gW')
+       .replace(/ch/g,'C').replace(/ll/g,'Y').replace(/rr/g,'R').replace(/ñ/g,'N').replace(/ü/g,'W');
+  w = w.replace(/á/g,'A').replace(/é/g,'E').replace(/í/g,'I').replace(/ó/g,'O').replace(/ú/g,'U');
+  const plain = w.toLowerCase();
+  const ph = [];
+  for (let i = 0; i < w.length; i++) {
+    const c = w[i], n = w[i+1] || '', p = w[i-1] || '';
+    switch (c) {
+      case 'c': ph.push(/[eiEI]/.test(n) ? 's' : 'k'); break;
+      case 'z': ph.push('s'); break;
+      case 'g': ph.push(/[eiEI]/.test(n) ? 'j' : 'g'); break;
+      case 'x': ph.push('k','s'); break;
+      case 'h': break;
+      case 'v': ph.push('b'); break;
+      case 'w': case 'W': ph.push('u'); break;
+      case 'q': ph.push('k'); break;
+      case 'y': ph.push((i === w.length-1 || !/[aeiouAEIOU]/.test(n)) ? 'i' : 'Y'); break;
+      case 'r': ph.push(i === 0 || /[nls]/.test(p) ? 'R' : 'r'); break;
+      default: ph.push(c);
+    }
+  }
+  const isV = c => 'aeiouAEIOU'.includes(c), wk = c => c === 'i' || c === 'u';
+  const toks = [];
+  let i = 0;
+  while (i < ph.length) {
+    if (!isV(ph[i])) { toks.push({ t: 'c', c: ph[i] }); i++; continue; }
+    let j = i; while (j < ph.length && isV(ph[j])) j++;
+    const run = ph.slice(i, j), groups = []; let cur = [run[0]];
+    for (let k = 1; k < run.length; k++) {
+      if (wk(run[k-1]) || wk(run[k])) cur.push(run[k]);
+      else { groups.push(cur); cur = [run[k]]; }
+    }
+    groups.push(cur);
+    groups.forEach(g => {
+      let m = g.findIndex(x => /[aeoAEIOU]/.test(x)); if (m < 0) m = g.length - 1;
+      g.forEach((x, idx) => {
+        if (idx === m) toks.push({ t: 'v', v: x.toLowerCase(), st: /[A-Z]/.test(x) });
+        else toks.push({ t: 'g', v: x.toLowerCase() });
+      });
+    });
+    i = j;
+  }
+  const nuc = toks.filter(x => x.t === 'v');
+  if (nuc.length && !nuc.some(x => x.st)) {
+    if (nuc.length === 1) nuc[0].st = !FUNC.has(plain);
+    else {
+      const last = ph[ph.length - 1];
+      const pen = /[aeiouAEIOUns]/.test(last);
+      nuc[pen ? nuc.length - 2 : nuc.length - 1].st = true;
+    }
+  }
+  return toks;
+}
+
+function tokenize(text) {
+  const s = normText(text), parts = s.match(/[a-zñáéíóúü]+|[.,;:!?]/g) || [];
+  const phrases = [{ toks: [], end: '.' }];
+  parts.forEach(p => {
+    const ph = phrases[phrases.length - 1];
+    if (/[.,;:!?]/.test(p)) {
+      ph.end = p; ph.toks.push({ t: 'p', ms: /[.!?]/.test(p) ? 340 : 170 });
+      phrases.push({ toks: [], end: '.' });
+    } else {
+      if (ph.toks.length && ph.toks[ph.toks.length - 1].t !== 'p') ph.toks.push({ t: 's' });
+      wordToks(p).forEach(x => ph.toks.push(x));
+    }
+  });
+  return phrases.filter(p => p.toks.length);
+}
+
+function synthVoice(ctx, dest, V, text, t0, opts) {
+  const phrases = tokenize(text);
+  const out = ctx.createGain(); out.gain.value = V.gain;
+  const L = Math.pow(2, V.bits - 1), curve = new Float32Array(2049);
+  for (let i = 0; i < 2049; i++) { const x = i / 1024 - 1; curve[i] = Math.round(x * L) / L; }
+  const ws = ctx.createWaveShaper(); ws.curve = curve;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = V.lp; lp.Q.value = 0.7;
+  out.connect(ws); ws.connect(lp); lp.connect(dest);
+
+  const osc = ctx.createOscillator(); osc.type = 'sawtooth'; osc.frequency.value = V.f0;
+  const vg = ctx.createGain(); vg.gain.value = 0; osc.connect(vg);
+  const fr = [], Q = [7, 10, 12], G = [1, 0.7, 0.4];
+  for (let k = 0; k < 3; k++) {
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = Q[k];
+    f.frequency.value = [500, 1500, 2500][k] * V.fs;
+    const g = ctx.createGain(); g.gain.value = G[k];
+    vg.connect(f); f.connect(g); g.connect(out); fr.push(f);
+  }
+  const nb = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), nd = nb.getChannelData(0);
+  for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  const ns = ctx.createBufferSource(); ns.buffer = nb; ns.loop = true;
+  const nf = ctx.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 3000; nf.Q.value = 1;
+  const ng = ctx.createGain(); ng.gain.value = 0; ns.connect(nf); nf.connect(ng); ng.connect(out);
+
+  let t = t0 + 0.02;
+  const setF = (F, w, tc) => { for (let k = 0; k < 3; k++) fr[k].frequency.setTargetAtTime(F[k] * V.fs, w, tc || 0.015); };
+  const setV = (a, w, tc) => vg.gain.setTargetAtTime(a, w, tc || 0.01);
+  const setP = (f, w, tc) => osc.frequency.setTargetAtTime(f, w, tc || 0.025);
+  const burst = (w, d, freq, q, amp) => {
+    nf.frequency.setValueAtTime(freq * Math.sqrt(V.fs), w); nf.Q.setValueAtTime(q, w);
+    ng.gain.setValueAtTime(0, w); ng.gain.linearRampToValueAtTime(amp, w + Math.min(0.006, d * 0.4));
+    ng.gain.setValueAtTime(amp, w + d * 0.7); ng.gain.linearRampToValueAtTime(0, w + d);
+  };
+  const D = V.dur; let syl = 0;
+  const doC = c => {
+    switch (c) {
+      case 'p': setV(0, t, 0.005); burst(t + 0.04*D, 0.018, 900, 1.1, 0.8); t += 0.06*D; break;
+      case 't': setV(0, t, 0.005); burst(t + 0.04*D, 0.016, 3800, 1.2, 0.7); t += 0.058*D; break;
+      case 'k': setV(0, t, 0.005); burst(t + 0.045*D, 0.022, 1900, 1.4, 0.8); t += 0.068*D; break;
+      case 'b': setV(0.3, t); setF([250, 900, 2200], t, 0.01); burst(t + 0.04*D, 0.012, 900, 1, 0.25); t += 0.052*D; break;
+      case 'd': setV(0.3, t); setF([250, 1700, 2600], t, 0.01); burst(t + 0.035*D, 0.012, 3500, 1, 0.25); t += 0.047*D; break;
+      case 'g': setV(0.3, t); setF([250, 1400, 2200], t, 0.01); burst(t + 0.04*D, 0.012, 1900, 1, 0.25); t += 0.052*D; break;
+      case 'f': setV(0, t, 0.005); burst(t, 0.08*D, 3500, 0.5, 0.4); t += 0.085*D; break;
+      case 's': setV(0, t, 0.005); burst(t, 0.11*D, 5800, 0.9, 0.65); t += 0.115*D; break;
+      case 'j': setV(0, t, 0.005); burst(t, 0.09*D, 2400, 0.8, 0.6); t += 0.095*D; break;
+      case 'C': setV(0, t, 0.005); burst(t + 0.03*D, 0.065*D, 3200, 0.9, 0.7); t += 0.1*D; break;
+      case 'm': setV(0.55, t); setF([250, 1000, 2100], t, 0.01); t += 0.075*D; break;
+      case 'n': setV(0.55, t); setF([250, 1500, 2300], t, 0.01); t += 0.07*D; break;
+      case 'N': setV(0.55, t); setF([250, 2000, 2800], t, 0.01); t += 0.085*D; break;
+      case 'l': setV(0.65, t); setF([400, 1400, 2500], t, 0.01); t += 0.065*D; break;
+      case 'r': setF([350, 1300, 2000], t, 0.008); setV(0.15, t, 0.004); setV(0.7, t + 0.018*D, 0.004); t += 0.035*D; break;
+      case 'R': setF([350, 1300, 2000], t, 0.008); for (let q = 0; q < 3; q++) { setV(0.7, t + q*0.03*D, 0.003); setV(0.1, t + q*0.03*D + 0.015*D, 0.003); } t += 0.09*D; break;
+      case 'Y': setF(FORM.i, t, 0.01); setV(0.6, t); t += 0.07*D; break;
+      default: t += 0.02*D;
+    }
+  };
+
+  if (opts && opts.score) {
+    const spb = 60 / opts.tempo;
+    opts.score.forEach(n => {
+      const t1 = t + n.beats * spb;
+      if (n.rest || !n.syl) { setV(0, t, 0.01); t = t1; return; }
+      if (n.speak) {
+        const phs = tokenize(n.syl);
+        const units = [];
+        phs.forEach(ph => ph.toks.forEach(tk => {
+          if (tk.t === 'v' || tk.t === 'g' || tk.t === 'c' || tk.t === 's' || tk.t === 'p') units.push({ tk, end: ph.end });
+        }));
+        const nV = Math.max(1, units.filter(u => u.tk.t === 'v').length);
+        let k = 0;
+        const slot = (t1 - t) / Math.max(1, units.length);
+        units.forEach(u => {
+          const tk = u.tk, pos = k / nV;
+          let f = V.f0 * (1.04 - V.fall * pos);
+          if (u.end === '?') f *= 1 + 0.28 * Math.max(0, (pos - 0.55) / 0.45);
+          if (u.end === '!') f *= 1 + 0.08 * (1 - pos);
+          const tEnd = t + slot;
+          if (tk.t === 'v') {
+            if (tk.st) f *= V.stress;
+            if (V.bounce) f *= 1 + V.bounce * ((syl % 2) ? 0.5 : -0.5);
+            if (k === nV - 1 && V.rise > 1 && u.end !== '.') f *= V.rise;
+            setF(FORM[tk.v], t); setV(tk.st ? 0.95 : 0.78, t); setP(f, t);
+            setV(0.35, tEnd - 0.015, 0.008); k++; syl++;
+          } else if (tk.t === 'g') {
+            setF(FORM[tk.v], t); setV(0.55, t); setP(f, t);
+          } else if (tk.t === 'c') {
+            setP(f, t); doC(tk.c); if (t > tEnd) t = tEnd; return;
+          } else setV(0, t, 0.005);
+          t = tEnd;
+        });
+        setV(0, t, 0.01); t = t1; return;
+      }
+      const f = 440 * Math.pow(2, (n.midi - 69) / 12) * (V.sing || 1);
+      const ts = tokenize(n.syl).flatMap(p => p.toks).filter(x => x.t === 'v' || x.t === 'g' || x.t === 'c');
+      let a = 0; while (a < ts.length && ts[a].t === 'c') a++;
+      let b = a; while (b < ts.length && (ts[b].t === 'v' || ts[b].t === 'g')) b++;
+      setP(f, t, 0.012);
+      for (let k = 0; k < a; k++) doC(ts[k].c);
+      const coda = ts.length - b, tn = Math.max(t, t1 - coda * 0.08 * D - 0.03);
+      if (b > a) {
+        const nuc = ts.slice(a, b), seg = (tn - t) / nuc.length;
+        nuc.forEach((x, q) => { setF(FORM[x.v], t + q * seg, 0.012); setV(q ? 0.75 : 0.95, t + q * seg); });
+        setV(0.5, tn - 0.02, 0.01); t = tn;
+      }
+      for (let k = b; k < ts.length; k++) doC(ts[k].c);
+      setV(0, Math.min(t, t1 - 0.03), 0.006);
+      if (t < t1) t = t1;
+    });
+  } else {
+    phrases.forEach(ph => {
+      const nN = Math.max(1, ph.toks.filter(x => x.t === 'v').length); let k = 0;
+      ph.toks.forEach(tk => {
+        const pos = k / nN;
+        let f = V.f0 * (1.04 - V.fall * pos);
+        if (ph.end === '?') f *= 1 + 0.28 * Math.max(0, (pos - 0.55) / 0.45);
+        if (ph.end === '!') f *= 1 + 0.08 * (1 - pos);
+        if (tk.t === 'v') {
+          const last = k === nN - 1;
+          if (tk.st) f *= V.stress;
+          if (V.bounce) f *= 1 + V.bounce * ((syl % 2) ? 0.5 : -0.5);
+          if (last && V.rise > 1 && ph.end !== '.') f *= V.rise;
+          const d = 0.095 * D * (tk.st ? 1.28 : 0.92) * (last ? 1.35 : 1);
+          setF(FORM[tk.v], t); setV(tk.st ? 0.95 : 0.75, t); setP(f, t);
+          t += d; k++; syl++;
+        } else if (tk.t === 'g') {
+          setF(FORM[tk.v], t); setV(0.6, t); setP(f, t); t += 0.05 * D;
+        } else if (tk.t === 's') { setV(0, t, 0.006); t += 0.03 * D; }
+        else if (tk.t === 'p') { setV(0, t, 0.006); t += tk.ms / 1000 * D; }
+        else if (tk.t === 'c') { setP(f, t); doC(tk.c); }
+      });
+    });
+  }
+  setV(0, t, 0.01);
+  const end = t + 0.15;
+  osc.start(t0); osc.stop(end); ns.start(t0); ns.stop(end);
+  return {
+    dur: end - t0,
+    stop() {
+      try {
+        const n = ctx.currentTime;
+        out.gain.cancelScheduledValues(n); out.gain.setTargetAtTime(0, n, 0.01);
+        osc.stop(n + 0.08); ns.stop(n + 0.08);
+      } catch (e) {}
+    }
+  };
+}
+
+
+
+/* ================= AUDIO: voces aleatorias y efectos ================= */
+let actx = null, master = null;
+function audio() {
+  if (!actx) {
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    master = actx.createDynamicsCompressor(); master.connect(actx.destination);
+  }
+  if (actx.state === "suspended") actx.resume();
+  return actx;
+}
+function randomVoice() {
+  const f0 = Math.exp(rnd(Math.log(95), Math.log(400)));
+  return { f0, fs: (f0 < 160 ? rnd(0.82, 1.0) : rnd(1.0, 1.35)), dur: rnd(0.82, 1.15), bits: Math.floor(rnd(5, 8)), lp: rnd(3400, 6400),
+    gain: 1.2, bounce: Math.random() < 0.5 ? rnd(0.04, 0.14) : 0, fall: rnd(0.02, 0.12), stress: rnd(1.04, 1.14), rise: rnd(1.02, 1.18) };
+}
+let talking = 0;
+const voiceQueue = [];
+function speak(p, text) {
+  if (!$("voice").checked) return;
+  if (voiceQueue.length >= 6) voiceQueue.shift();
+  voiceQueue.push({ p, text: text.slice(0, 90) });
+  pumpVoice();
+}
+function pumpVoice() {
+  while (talking < 2 && voiceQueue.length) {
+    const { p, text } = voiceQueue.shift();
+    if (p.gone || !tokenize(text).length) continue;
+    const v = synthVoice(audio(), master, p.voice, text, audio().currentTime);
+    talking++; p.mouth = performance.now() + v.dur * 1000;
+    setTimeout(() => { talking--; pumpVoice(); }, v.dur * 1000 + 80);
+  }
+}
+function sfx(f0, f1, d, type = "square", vol = 0.12) {
+  if (!actx) return;
+  const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + d);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + d);
+}
+
+/* ================= ESCENA ================= */
+const renderer = new THREE.WebGLRenderer({ canvas: $("gl"), alpha: true, antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(55, 1, 0.01, 100);
+const world = new THREE.Group(); scene.add(world); // toda la lógica usa coordenadas locales de "world"
+scene.add(new THREE.HemisphereLight(0xffffff, 0x665577, 2.2));
+const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(-1, 3, 2); scene.add(sun);
+const grid = new THREE.GridHelper(8, 16, 0xff8fe6, 0x9d6898); grid.material.transparent = true; grid.material.opacity = 0.55; grid.position.z = -4; world.add(grid);
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener("resize", resize); resize();
+
+const shadowTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 64; const g = c.getContext("2d"), r = g.createRadialGradient(32, 32, 4, 32, 32, 31); r.addColorStop(0, "rgba(0,0,0,.55)"); r.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
+function shadow(r) { const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = 0.004; return m; }
+
+const pixTex = (cv) => { const t = new THREE.CanvasTexture(cv); t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t; };
+const sheet = new Image(); sheet.src = SHEET_SRC; await sheet.decode();
+const tileMats = new Map();
+function tileMat(i, light) {
+  const key = i + "|" + light; let m = tileMats.get(key);
+  if (!m) { const c = document.createElement("canvas"); c.width = c.height = 16; c.getContext("2d").drawImage(sheet, TILES[i][0], TILES[i][1], 16, 16, 0, 0, 16, 16);
+    m = new THREE.MeshBasicMaterial({ map: pixTex(c), color: new THREE.Color(light, light, light) }); tileMats.set(key, m); }
+  return m;
+}
+/* pantallas animadas de los muebles */
+const screens = {};
+function screenMat(name) {
+  if (!screens[name]) { const c = document.createElement("canvas"); c.width = c.height = 32; const tex = pixTex(c); screens[name] = { g: c.getContext("2d"), tex, mat: new THREE.MeshBasicMaterial({ map: tex }) }; }
+  return screens[name].mat;
+}
+function paintScreens(t) {
+  for (const [name, s] of Object.entries(screens)) {
+    const g = s.g; g.fillStyle = "#28182a"; g.fillRect(0, 0, 32, 32);
+    if (name === "marquee") { g.fillStyle = "#ff8fe6"; g.fillRect(0, 0, 32, 32); for (let i = 0; i < 8; i++) { g.fillStyle = (i + Math.floor(t * 4)) % 2 ? "#ecdc80" : "#28182a"; g.fillRect(i * 4 + 1, 12, 2, 8); } }
+    else if (name === "led") { g.fillStyle = Math.sin(t * 5) > 0 ? "#96d6be" : "#509680"; g.fillRect(0, 0, 32, 32); }
+    else if (name.startsWith("spk")) { g.fillStyle = "#9d6898"; g.beginPath(); g.arc(16, 16, 11 + Math.sin(t * 12) * 2, 0, 7); g.fill(); g.fillStyle = "#28182a"; g.beginPath(); g.arc(16, 16, 4, 0, 7); g.fill(); }
+    else if (name === "display") { g.fillStyle = "#96d6be"; for (let i = 0; i < 6; i++) { const h = 4 + Math.abs(Math.sin(t * 6 + i)) * 20; g.fillRect(i * 5 + 2, 30 - h, 3, h); } }
+    else { g.fillStyle = "#9cc0f0"; g.fillRect(0, 20, 32, 12); g.fillStyle = "#ff8fe6"; g.fillRect(4 + Math.abs((t * 14) % 40 - 20), 8 + Math.abs((t * 9) % 16 - 8), 4, 4); g.fillStyle = "#ecdc80"; g.fillRect(12 + Math.sin(t * 2) * 8, 17, 8, 3); }
+    s.tex.needsUpdate = true;
+  }
+}
+/* convierte las caras de una caja de TechCom en una malla */
+function meshFromFaces(faces) {
+  const group = new THREE.Group(), flat = new Map();
+  for (const f of faces) {
+    const pos = [], uv = [];
+    let r = [0, 1, 1, 0];
+    if (f.mat.r) { const [x, y, w, h] = f.mat.r; r = [x / 32, 1 - y / 32, (x + w) / 32, 1 - (y + h) / 32]; }
+    const corners = [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]];
+    for (const i of [0, 3, 2, 0, 2, 1]) { pos.push(...f.v[i]); uv.push(...corners[i]); }
+    let mat;
+    if (f.mat.tex) mat = f.mat.tex.byLight(f.light);
+    else if (f.mat.t !== undefined) mat = tileMat(f.mat.t, +f.light.toFixed(2));
+    else if (f.mat.s) mat = screenMat(f.mat.s);
+    else { const col = f.mat.c.map(v => Math.round(v * (0.35 + 0.65 * f.light))); const k = col.join(); mat = flat.get(k) || new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(col[0] / 255, col[1] / 255, col[2] / 255, THREE.SRGBColorSpace) }); flat.set(k, mat); }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    group.add(new THREE.Mesh(geo, mat));
+  }
+  return group;
+}
+const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+function hitBox(w, h, d) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), hitMat); m.position.y = h / 2; return m; }
+
+/* ---------- personita: piezas articuladas ---------- */
+function skinTexture(colors) {
+  const px = skinFromColors(colors), c = document.createElement("canvas"); c.width = c.height = 32;
+  const g = c.getContext("2d"), id = g.createImageData(32, 32); new Uint32Array(id.data.buffer).set(px); g.putImageData(id, 0, 0);
+  const base = pixTex(c), mats = new Map();
+  return { byLight(l) { const k = l.toFixed(2); let m = mats.get(k); if (!m) { const v = 0.4 + 0.6 * l; m = new THREE.MeshBasicMaterial({ map: base, color: new THREE.Color(v, v, v) }); mats.set(k, m); } return m; },
+    dispose() { base.dispose(); mats.forEach(m => m.dispose()); } };
+}
+const JOINTS = { legR: [-1.5, 5, -2.5], legL: [1.5, 5, -2.5], body: [0, 7.5, 0], armR: [-4, 10, -2.5], armL: [4, 10, -2.5], head: [0, 10, 3] };
+function buildBody(tex) {
+  const root = new THREE.Group(), parts = {};
+  for (const [name, [x, y, oy]] of Object.entries(JOINTS)) {
+    const q = SKIN_PARTS[name], R = partRects(q), mats = {}, faces = [];
+    for (const k in R) mats[k] = { tex, r: R[k] };
+    box(faces, { w: q.w * TX, h: q.h * TX, d: q.d * TX, oy: oy * TX, ...mats });
+    const m = meshFromFaces(faces); m.position.set(x * TX, y * TX, 0); root.add(m); parts[name] = m;
+  }
+  return { root, parts };
+}
+
+/* ================= ACTORES ================= */
+const people = [], props = [];
+const PALETTE_EXTRA = ["#ff8fe6", "#9cc0f0", "#ecdc80", "#96d6be", "#b8a2f2", "#f6ac8c", "#f5f0e6", "#e0605f", "#5678ba", "#3d253b"];
+function makeColors() { const base = pick(PRESETS); return [base[0], pick(PALETTE_EXTRA), pick(PRESETS)[2], pick(PRESETS)[3]]; }
+function addPerson(name, { id = null } = {}) {
+  const max = +$("max").value;
+  while (people.length >= max) {
+    const olds = people.filter(p => p.state !== "held").sort((a, b) => (a.id ? 1 : 0) - (b.id ? 1 : 0) || a.last - b.last);
+    if (!olds.length) break; removePerson(olds[0]);
+  }
+  const tex = skinTexture(makeColors()), body = buildBody(tex), g = new THREE.Group(), hit = hitBox(0.55, 0.9, 0.4), sh = shadow(0.28);
+  g.add(body.root, hit); world.add(g, sh);
+  const spot = randomSpot();
+  const tag = document.createElement("div"); tag.className = "tag"; tag.textContent = name; $("overlay").append(tag);
+  const bubble = document.createElement("div"); bubble.className = "bubble"; bubble.hidden = true; $("overlay").append(bubble);
+  const p = { kind: "person", id, name, g, body, hit, sh, tex, tag, bubble, voice: randomVoice(), pos: new THREE.Vector3(spot.x, 2.2, spot.z), vel: new THREE.Vector3(),
+    state: "air", t: 0, wait: 0, target: null, goal: null, yaw: 0, anim: 0, squash: 0, sq: 1, spin: 0, bubbleUntil: 0, mouth: 0, last: performance.now() };
+  hit.userData.actor = p; people.push(p); sfx(300, 900, 0.18, "triangle");
+  return p;
+}
+function removePerson(p) {
+  p.gone = true; world.remove(p.g, p.sh); p.tag.remove(); p.bubble.remove(); p.tex.dispose();
+  p.g.traverse(o => o.geometry?.dispose()); p.sh.geometry.dispose();
+  people.splice(people.indexOf(p), 1);
+}
+function say(p, text, { voice = true, force = true } = {}) {
+  if (!force && performance.now() < p.bubbleUntil) return;
+  p.bubble.textContent = text.slice(0, 140); p.bubble.hidden = false;
+  p.bubbleUntil = performance.now() + Math.min(9000, 2200 + text.length * 70);
+  if (voice) speak(p, text);
+}
+
+const OBJ_ACT = {
+  arcade: ["play", ["¡Voy por el récord!", "Una partida más.", "¡Esta máquina hace trampa!"]],
+  tv: ["look", ["¿Qué están dando en la tele?", "Me encanta este programa.", "Sube el volumen."]],
+  radio: ["cheer", ["¡Esa es mi canción!", "¡A bailar!", "Qué buen ritmo."]],
+  pc: ["play", ["Estoy revisando el chat.", "Internet está lento.", "Voy a programar algo."]],
+  glb: ["wave", ["¿Y esto qué es?", "Hola, grandote.", "¡Qué bonito!"]],
+};
+function addProp(type, object3d, radius, height) {
+  const g = new THREE.Group(), hit = hitBox(radius * 1.7, height, radius * 1.7), sh = shadow(radius * 1.3);
+  g.add(object3d, hit); world.add(g, sh);
+  const s = randomSpot(true);
+  const o = { kind: "prop", type, g, hit, sh, radius, pos: new THREE.Vector3(s.x, 0, s.z) };
+  hit.userData.actor = o; props.push(o); return o;
+}
+function setObject(type, on) {
+  const old = props.find(o => o.type === type);
+  if (!on) { if (old) { world.remove(old.g, old.sh); props.splice(props.indexOf(old), 1); } return; }
+  if (old) return;
+  const mesh = meshFromFaces(MODELS[type].faces);
+  addProp(type, mesh, 0.34, MODELS[type].h);
+}
+document.querySelectorAll("[data-obj]").forEach(c => c.addEventListener("change", () => setObject(c.dataset.obj, c.checked)));
+$("glb").addEventListener("change", async (e) => {
+  for (const file of e.target.files) {
+    const url = URL.createObjectURL(file);
+    try {
+      const gltf = await new GLTFLoader().loadAsync(url), m = gltf.scene;
+      let b = new THREE.Box3().setFromObject(m); const size = b.getSize(new THREE.Vector3());
+      const k = 0.9 / Math.max(size.x, size.y, size.z, 1e-6); m.scale.multiplyScalar(k);
+      b = new THREE.Box3().setFromObject(m); const c = b.getCenter(new THREE.Vector3());
+      const wrap = new THREE.Group(); m.position.x -= c.x; m.position.z -= c.z; m.position.y -= b.min.y; wrap.add(m);
+      const o = addProp("glb", wrap, Math.max(0.25, Math.max(size.x, size.z) * k / 2), Math.max(0.2, size.y * k));
+      if (gltf.animations.length) { o.mixer = new THREE.AnimationMixer(m); o.mixer.clipAction(gltf.animations[0]).play(); }
+      $("status").textContent = "Modelo agregado: " + file.name;
+    } catch (err) { $("status").textContent = "No pude abrir " + file.name + " (debe ser .glb sin compresión Draco)."; }
+    URL.revokeObjectURL(url);
+  }
+  e.target.value = "";
+});
+
+/* ================= ESPACIO VISIBLE ================= */
+let xrSession = null;
+const ray = new THREE.Raycaster(), floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+function viewCamera() { if (!xrSession) return camera; const c = renderer.xr.getCamera(); return c.cameras[0] || c; }
+function localRay(nx, ny) {
+  const cam = viewCamera(); cam.updateMatrixWorld();
+  ray.ray.origin.setFromMatrixPosition(cam.matrixWorld);
+  ray.ray.direction.set(nx, ny, 0.5).unproject(cam).sub(ray.ray.origin).normalize();
+  world.updateMatrixWorld(); ray.ray.applyMatrix4(world.matrixWorld.clone().invert());
+  return ray;
+}
+function floorAt(nx, ny, y = 0) {
+  floorPlane.constant = -y; const out = new THREE.Vector3();
+  if (!localRay(nx, ny).ray.intersectPlane(floorPlane, out)) return null;
+  return out.distanceTo(ray.ray.origin) < 14 / world.scale.x ? out : null;
+}
+function randomSpot(far = false) {
+  if (xrSession) { const a = rnd(0, 7), r = rnd(0.2, 1.6); return { x: Math.cos(a) * r, z: Math.sin(a) * r }; }
+  for (let i = 0; i < 20; i++) {
+    const p = floorAt(rnd(-0.8, 0.8), far ? rnd(-0.25, 0.15) : rnd(-0.75, 0.1));
+    if (p && Math.hypot(p.x, p.z) < 7 / world.scale.x) return { x: p.x, z: p.z };
+  }
+  return { x: rnd(-0.8, 0.8), z: rnd(-3.5, -2) / world.scale.x };
+}
+const tmpV = new THREE.Vector3();
+function toScreen(local) {
+  tmpV.copy(local); world.localToWorld(tmpV).project(viewCamera());
+  return tmpV.z < 1 ? { x: (tmpV.x + 1) / 2 * innerWidth, y: (1 - tmpV.y) / 2 * innerHeight } : null;
+}
+
+/* ================= CONDUCTA ================= */
+const IDLE_LINES = ["¿Me están viendo?", "¡Hola, chat!", "Aquí se camina muy bien.", "Comenta y aparezco contigo.", "Tengo hambre.", "Qué piso tan grande.", "No me aplasten, por favor.", "Manden corazones.", "Yo llegué primero.", "¿Alguien quiere bailar?"];
+const HURT_LINES = ["¡Ay!", "¡Oye, no empujes!", "¡Me aplastaste!", "¡Quedé como tortilla!", "¡Auxilio, chat!", "Eso dolió.", "¡Otra vez no!"];
+const HELD_LINES = ["¡Bájame!", "¡Estoy volando!", "¡Tengo vértigo!", "¿A dónde me llevas?", "¡Wiii!"];
+const CHAT_LINES = [["¿Qué tal?", "Todo bien, ¿y tú?"], ["¿Viste el dedo gigante?", "Sí, corre."], ["Me gusta tu ropa.", "Gracias, es de dieciséis píxeles."], ["¿Jugamos?", "Solo si me dejas ganar."]];
+
+function think(p, now) {
+  const r = Math.random();
+  if (r < 0.34 && props.length) {
+    const o = pick(props), a = rnd(-0.8, 0.8);
+    p.goal = { type: "prop", o }; p.target = new THREE.Vector3(o.pos.x + Math.sin(a) * (o.radius + 0.28), 0, o.pos.z + Math.cos(a) * (o.radius + 0.28));
+  } else if (r < 0.48 && people.length > 1) {
+    const q = pick(people.filter(q => q !== p && q.state === "idle"));
+    if (q) { p.goal = { type: "friend", q }; p.target = new THREE.Vector3(q.pos.x + (p.pos.x < q.pos.x ? -0.42 : 0.42), 0, q.pos.z); }
+  } else {
+    const s = randomSpot(); p.goal = null; p.target = new THREE.Vector3(s.x, 0, s.z);
+  }
+  if (Math.random() < 0.07 && talking === 0) say(p, pick(IDLE_LINES), { force: false });
+  p.state = p.target ? "walk" : "idle"; p.t = now; p.wait = now + rnd(600, 2500);
+}
+function arrive(p, now) {
+  const goal = p.goal; p.goal = null; p.target = null; p.state = "idle"; p.wait = now + rnd(800, 2500);
+  if (goal?.type === "prop" && props.includes(goal.o)) {
+    const [act, lines] = OBJ_ACT[goal.o.type];
+    p.state = "use"; p.act = act; p.wait = now + rnd(3500, 7000);
+    p.yaw = Math.atan2(goal.o.pos.x - p.pos.x, goal.o.pos.z - p.pos.z);
+    if (Math.random() < 0.45) say(p, pick(lines), { force: false });
+  } else if (goal?.type === "friend" && !goal.q.gone && goal.q.state === "idle" && p.pos.distanceTo(goal.q.pos) < 0.8) {
+    const q = goal.q, [a, b] = pick(CHAT_LINES);
+    for (const [me, other] of [[p, q], [q, p]]) { me.state = "use"; me.act = "wave"; me.wait = now + 4200; me.yaw = Math.atan2(other.pos.x - me.pos.x, other.pos.z - me.pos.z); }
+    say(p, a, { force: false }); setTimeout(() => { if (!q.gone) say(q, b, { force: false }); }, 1600);
+  }
+}
+function hurt(p, line = true) { p.last = performance.now(); if (line && Math.random() < 0.8) say(p, pick(HURT_LINES)); }
+function squash(p, hold = false) {
+  p.state = "squashed"; p.wait = hold ? Infinity : performance.now() + 1600; p.squash = 1; p.pos.y = 0; p.vel.set(0, 0, 0);
+  sfx(420, 60, 0.22, "square", 0.18); navigator.vibrate?.(25); hurt(p);
+}
+
+function updatePerson(p, dt, now) {
+  const P = p.body.parts;
+  if (p.state === "air") {
+    p.vel.y -= 9 * dt; p.pos.addScaledVector(p.vel, dt); p.yaw += p.spin * dt;
+    if (p.pos.y <= 0) {
+      p.pos.y = 0;
+      if (p.vel.y < -2.2) { sfx(150, 60, 0.12, "triangle", 0.2); p.vel.y *= -0.35; p.vel.x *= 0.6; p.vel.z *= 0.6; p.squash = 0.4; p.spin *= 0.5; }
+      else { p.vel.set(0, 0, 0); p.spin = 0; p.state = "idle"; p.wait = now + 900; }
+    }
+  } else if (p.state === "slide") {
+    p.pos.addScaledVector(p.vel, dt); p.vel.multiplyScalar(Math.exp(-4 * dt)); p.yaw += p.vel.length() * dt * 3;
+    if (p.vel.length() < 0.12) { p.state = "idle"; p.wait = now + 700; }
+  } else if (p.state === "walk") {
+    const dx = p.target.x - p.pos.x, dz = p.target.z - p.pos.z, d = Math.hypot(dx, dz);
+    if (d < 0.07 || now - p.t > 9000) arrive(p, now);
+    else { const sp = 0.55 * dt; p.pos.x += dx / d * sp; p.pos.z += dz / d * sp; p.yaw = Math.atan2(dx, dz); p.anim += dt * 6; }
+  } else if ((p.state === "idle" || p.state === "use") && now > p.wait) think(p, now);
+  else if (p.state === "squashed" && now > p.wait) { p.state = "idle"; p.wait = now + 600; p.squash = 0.35; sfx(120, 620, 0.25, "triangle"); }
+
+  if (p.state !== "held" && p.state !== "squashed" && p.pos.y < 0.3) {
+    for (const o of props) pushOut(p, o.pos, o.radius + 0.16);
+    for (const q of people) if (q !== p && q.state !== "held" && q.state !== "squashed" && q.pos.y < 0.3) {
+      if (p.state === "slide" && p.vel.length() > 0.8 && p.pos.distanceTo(q.pos) < 0.34) { q.state = "slide"; q.vel.copy(p.vel).multiplyScalar(0.8); p.vel.multiplyScalar(0.3); hurt(q, Math.random() < 0.4); sfx(220, 110, 0.08); }
+      pushOut(p, q.pos, 0.3, 0.3);
+    }
+  }
+  if (Math.hypot(p.pos.x, p.pos.z) > 9 / world.scale.x) { const s = randomSpot(); p.pos.set(s.x, 2, s.z); p.vel.set(0, 0, 0); p.state = "air"; }
+
+  // pose (las mismas animaciones de TechCom Place)
+  const act = p.state === "walk" ? "walk" : p.state === "use" ? p.act : p.state === "held" ? "cheer" : p.state === "squashed" ? "sad" : p.cheerUntil > now ? "cheer" : "idle";
+  const pose = poseOf({ act, anim: p.anim }, now / 1000 + p.voice.f0);
+  P.legR.rotation.x = pose.lR || 0; P.legL.rotation.x = pose.lL || 0;
+  P.armR.rotation.set(pose.aR || 0, 0, pose.zR || 0); P.armL.rotation.set(pose.aL || 0, 0, pose.zL || 0);
+  P.head.rotation.set(pose.hx || 0, pose.hy || 0, 0);
+  if (p.mouth > now) { P.head.position.y = (10 + Math.abs(Math.sin(now / 55)) * 0.6) * TX; } else P.head.position.y = 10 * TX;
+  p.body.root.position.y = pose.y || 0;
+
+  const sq = p.state === "squashed" ? 0.14 : 1;
+  p.sq += (sq - p.sq) * Math.min(1, dt * 18); p.squash *= Math.exp(-5 * dt);
+  const wob = p.state === "squashed" ? 0 : p.squash * Math.sin(now / 45) * 0.4;
+  const sy = p.sq * (1 - wob), sxz = 1 + (1 - p.sq) * 0.9 + wob * 0.5;
+  p.g.position.copy(p.pos); p.g.scale.set(sxz, sy, sxz);
+  let dy = p.yaw - p.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); p.g.rotation.y += dy * Math.min(1, dt * 12);
+  p.g.rotation.z = p.state === "held" ? Math.sin(now / 110) * 0.18 : 0;
+  p.sh.position.x = p.pos.x; p.sh.position.z = p.pos.z; p.sh.scale.setScalar(1 / (1 + p.pos.y));
+}
+function pushOut(p, c, min, k = 1) {
+  const dx = p.pos.x - c.x, dz = p.pos.z - c.z, d = Math.hypot(dx, dz);
+  if (d < min && d > 1e-4) { p.pos.x += dx / d * (min - d) * k; p.pos.z += dz / d * (min - d) * k; }
+}
+function placeLabels(now) {
+  const head = new THREE.Vector3(), show = $("names").checked;
+  for (const p of people) {
+    head.copy(p.pos); head.y += 0.82 * p.sq + 0.06;
+    const s = toScreen(head);
+    if (now > p.bubbleUntil) p.bubble.hidden = true;
+    p.tag.style.display = s && show ? "" : "none";
+    p.bubble.style.visibility = s ? "" : "hidden";
+    if (!s) continue;
+    p.tag.style.transform = `translate(${s.x}px,${s.y}px) translate(-50%,-100%)`;
+    const half = p.bubble.offsetWidth / 2, x = Math.max(half + 4, Math.min(innerWidth - half - 4, s.x));
+    p.bubble.style.transform = `translate(${x}px,${Math.max(p.bubble.offsetHeight + 4, s.y - (show ? 20 : 4))}px) translate(-50%,-100%)`;
+  }
+}
+
+/* ================= TOCAR: empujar, aplastar, agarrar ================= */
+const ov = $("overlay");
+const pointers = new Map();
+let playing = false, menuTimer = null;
+const ndc = (x, y) => [x / innerWidth * 2 - 1, -(y / innerHeight) * 2 + 1];
+function actorAt(x, y) {
+  localRay(...ndc(x, y));
+  const hits = [];
+  for (const a of [...people, ...props]) {
+    a.g.updateMatrixWorld(true);
+    const inv = a.hit.matrixWorld.clone().premultiply(world.matrixWorld.clone().invert()).invert();
+    const r = ray.ray.clone().applyMatrix4(inv), h = a.hit.geometry.boundingBox || (a.hit.geometry.computeBoundingBox(), a.hit.geometry.boundingBox);
+    const pt = r.intersectBox(h, new THREE.Vector3());
+    if (pt) hits.push({ a, d: pt.applyMatrix4(inv.invert()).distanceTo(ray.ray.origin) });
+  }
+  return hits.sort((u, v) => u.d - v.d)[0]?.a || null;
+}
+ov.addEventListener("pointerdown", (e) => {
+  e.preventDefault(); if (playing) audio();
+  if (xrSession && !placed) return;
+  ov.setPointerCapture?.(e.pointerId);
+  const actor = actorAt(e.clientX, e.clientY);
+  const s = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), actor, mode: actor ? "pending" : "push", floor: floorAt(...ndc(e.clientX, e.clientY)), hist: [] };
+  pointers.set(e.pointerId, s);
+  if (actor?.kind === "person") s.hold = setTimeout(() => { if (s.mode === "pending" && !actor.gone) { s.mode = "crush"; squash(actor, true); } }, 450);
+  if (playing && pointers.size === 3) {
+    menuTimer = setTimeout(showMenu, 1000);
+    for (const o of pointers.values()) clearTimeout(o.hold);
+  }
+});
+ov.addEventListener("pointermove", (e) => {
+  const s = pointers.get(e.pointerId); if (!s) return;
+  s.x = e.clientX; s.y = e.clientY;
+  const moved = Math.hypot(s.x - s.x0, s.y - s.y0) > 10;
+  if (moved) clearTimeout(menuTimer);
+  if (s.mode === "pending" && moved) {
+    clearTimeout(s.hold); s.mode = "grab";
+    if (s.actor.kind === "person") { s.actor.state = "held"; s.actor.last = performance.now(); sfx(300, 700, 0.12, "sine"); say(s.actor, pick(HELD_LINES)); }
+  }
+  if (s.mode === "grab") {
+    const a = s.actor; if (a.gone) return;
+    const lift = a.kind === "person" ? 0.55 : 0;
+    const pt = floorAt(...ndc(s.x, s.y), lift + (a.kind === "person" ? 0.3 : 0.2));
+    if (pt) {
+      a.pos.set(pt.x, lift, pt.z);
+      s.hist.push({ t: performance.now(), x: pt.x, z: pt.z }); if (s.hist.length > 6) s.hist.shift();
+    }
+  } else if (s.mode === "push") {
+    const pt = floorAt(...ndc(s.x, s.y));
+    if (pt && s.floor) {
+      const move = pt.clone().sub(s.floor), len = move.length();
+      if (len > 0.02) {
+        const dir = move.clone().divideScalar(len);
+        for (const p of people) {
+          if (p.state === "held" || p.pos.y > 0.3) continue;
+          const k = Math.max(0, Math.min(1, p.pos.clone().sub(s.floor).dot(dir) / len));
+          if (s.floor.clone().addScaledVector(dir, k * len).distanceTo(p.pos) < 0.28) {
+            const fresh = p.state !== "slide";
+            p.state = "slide"; p.vel.copy(dir).multiplyScalar(Math.min(4, 1.4 + len * 8));
+            if (fresh) { sfx(240, 90, 0.1); hurt(p, Math.random() < 0.6); }
+          }
+        }
+        s.floor = pt;
+      }
+    } else s.floor = pt;
+  }
+});
+function release(e) {
+  const s = pointers.get(e.pointerId); if (!s) return;
+  pointers.delete(e.pointerId); clearTimeout(s.hold); clearTimeout(menuTimer);
+  const a = s.actor; if (!a || a.gone) return;
+  if (s.mode === "pending" && a.kind === "person" && e.type === "pointerup") squash(a);
+  else if (s.mode === "crush") a.wait = performance.now() + 700;
+  else if (s.mode === "grab" && a.kind === "person") {
+    const h = s.hist, v = new THREE.Vector3();
+    if (h.length > 1 && performance.now() - h[h.length - 1].t < 120) { const f = h[0], l = h[h.length - 1], dt = Math.max(16, l.t - f.t) / 1000; v.set((l.x - f.x) / dt, 0, (l.z - f.z) / dt).clampLength(0, 4.5); }
+    a.vel.copy(v); a.vel.y = 0.5 + v.length() * 0.3; a.spin = v.length() * 3; a.state = "air";
+  }
+}
+ov.addEventListener("pointerup", release); ov.addEventListener("pointercancel", release);
+ov.addEventListener("contextmenu", (e) => e.preventDefault());
+addEventListener("keydown", (e) => { if (playing && e.key.toLowerCase() === "m") showMenu(); });
+
+/* ================= CHAT DE TIKTOK ================= */
+let ws = null, linked = false, wantUser = "";
+const status = (t) => { $("status").textContent = t; };
+function updateStart() {
+  const ok = linked || $("demo").checked;
+  $("start").disabled = !ok; $("xrBtn").disabled = !ok;
+}
+$("demo").addEventListener("change", () => { updateStart(); if ($("demo").checked && !linked) status("Modo demo listo."); });
+function openSocket() {
+  if (ws && ws.readyState <= 1) return ws;
+  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+  ws.onmessage = (m) => {
+    let d; try { d = JSON.parse(m.data); } catch { return; }
+    if (d.t === "status") {
+      linked = d.state === "connected"; updateStart(); $("connect").disabled = d.state === "connecting";
+      status(d.msg);
+    } else if (d.t === "ev") onLive(d);
+  };
+  ws.onclose = () => {
+    linked = false; updateStart(); $("connect").disabled = false; status("Se perdió la conexión con el puente.");
+    if (playing && wantUser) setTimeout(connect, 4000);
+  };
+  return ws;
+}
+function connect() {
+  wantUser = $("user").value.trim().replace(/^@/, "");
+  if (!wantUser) return status("Escribe tu usuario de TikTok.");
+  if (!location.protocol.startsWith("http")) return status("Para vincular el live abre esta página desde el puente (INICIAR.bat). Sin él solo funciona el modo demo.");
+  localStorage.setItem("tclive_user", wantUser);
+  status("Conectando…");
+  const s = openSocket(), send = () => s.send(JSON.stringify({ t: "connect", user: wantUser }));
+  s.readyState === 1 ? send() : s.addEventListener("open", send, { once: true });
+}
+$("connect").addEventListener("click", connect);
+try { $("user").value = localStorage.getItem("tclive_user") || ""; } catch {}
+
+const pending = [];
+function personFor(d) {
+  let p = people.find(p => p.id === d.id);
+  if (!p) p = addPerson(d.name, { id: d.id });
+  p.last = performance.now(); return p;
+}
+function onLive(d) {
+  if (!playing) { if (d.type === "chat") { pending.push(d); if (pending.length > 8) pending.shift(); } return; }
+  const now = performance.now();
+  if (d.type === "chat") {
+    const p = personFor(d), t = String(d.text || "").trim();
+    if (!t) return;
+    say(p, t);
+    if (/bail|dance/i.test(t)) p.cheerUntil = now + 4000;
+    else if (/salt|jump/i.test(t)) { p.state = "air"; p.vel.set(0, 3, 0); }
+    else if (/arcade|tele|tv|radio|pc/i.test(t)) {
+      const o = props.find(o => o.type === (/arcade/i.test(t) ? "arcade" : /tele|tv/i.test(t) ? "tv" : /radio/i.test(t) ? "radio" : "pc"));
+      if (o && p.state !== "held") { p.state = "walk"; p.t = now; p.goal = { type: "prop", o }; p.target = new THREE.Vector3(o.pos.x, 0, o.pos.z + o.radius + 0.28); }
+    }
+  } else if (d.type === "gift") {
+    const p = personFor(d); p.cheerUntil = now + 5000; p.state = "air"; p.vel.set(0, 3.5, 0); p.spin = 9;
+    say(p, `¡Mandé ${d.count > 1 ? d.count + " " : ""}${d.gift || "un regalo"}!`);
+  } else if (d.type === "like") {
+    const p = people.find(p => p.id === d.id) || pick(people);
+    if (p && p.state !== "held" && p.state !== "squashed" && p.pos.y === 0) { p.state = "air"; p.vel.set(0, 1.6, 0); }
+  } else if (d.type === "join") {
+    if (people.length < +$("max").value) say(personFor(d), "¡Llegué!");
+  } else if (d.type === "follow" || d.type === "share") {
+    const p = personFor(d); p.cheerUntil = now + 4000; say(p, d.type === "follow" ? "¡Ya te sigo!" : "¡Compartí el live!");
+  }
+}
+const DEMO = [["Lucía", "hola! qué lindas personitas"], ["Beto", "que bailen"], ["Kari_7", "aplasta al de rosado jajaja"], ["Mauro", "salta!"], ["Sofi", "ve a la tele"], ["Nico", "saludos desde Lima"], ["Ale", "juega arcade"]];
+let demoNext = 0;
+
+/* ================= CÁMARA Y GIROSCOPIO ================= */
+let stream = null;
+async function startCamera(silent = false) {
+  stream?.getTracks().forEach(t => t.stop()); stream = null;
+  if (!navigator.mediaDevices) { if (!silent) status("El navegador bloquea la cámara aquí: abre la dirección https:// o http://localhost."); return; }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: $("facing").value, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    $("cam").srcObject = stream; await $("cam").play(); $("camBtn").textContent = "Cámara activa";
+    if (!localStorage.getItem("tclive_user") && !$("user").value) status("Cámara lista. Ahora vincula tu live o marca el modo demo.");
+  } catch (e) {
+    if (!silent) status("No se pudo abrir la cámara (" + e.name + "). Revisa el permiso.");
+    else document.addEventListener("pointerdown", () => { if (!stream && !xrSession) startCamera(true); }, { once: true });
+  }
+}
+$("camBtn").addEventListener("click", () => { audio(); startCamera(); if ($("gyro").checked) askGyro(); });
+$("facing").addEventListener("change", () => { $("mirror").checked = $("facing").value === "user"; $("cam").classList.toggle("mirror", $("mirror").checked); if (stream) startCamera(); });
+$("mirror").addEventListener("change", () => $("cam").classList.toggle("mirror", $("mirror").checked));
+
+startCamera(true);
+
+let orient = null, yaw0 = null;
+async function askGyro() {
+  try { if (typeof DeviceOrientationEvent?.requestPermission === "function") await DeviceOrientationEvent.requestPermission(); } catch {}
+}
+addEventListener("deviceorientation", (e) => { if (e.beta !== null && e.alpha !== null) orient = e; });
+$("gyro").checked = matchMedia("(pointer:coarse)").matches;
+$("gyro").addEventListener("change", () => { yaw0 = null; if ($("gyro").checked) askGyro(); });
+const euler = new THREE.Euler(), qFix = new THREE.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2), qScreen = new THREE.Quaternion(), zAxis = new THREE.Vector3(0, 0, 1), yAxis = new THREE.Vector3(0, 1, 0);
+function updateCamera() {
+  const size = +$("size").value, h = +$("height").value;
+  world.scale.setScalar(size);
+  camera.position.set(0, h, 0);
+  if ($("gyro").checked && orient) {
+    const rad = THREE.MathUtils.degToRad;
+    euler.set(rad(orient.beta), rad(orient.alpha), -rad(orient.gamma), "YXZ");
+    camera.quaternion.setFromEuler(euler).multiply(qFix).multiply(qScreen.setFromAxisAngle(zAxis, -rad(screen.orientation?.angle || 0)));
+    if (yaw0 === null) yaw0 = euler.setFromQuaternion(camera.quaternion, "YXZ").y;
+    camera.quaternion.premultiply(qScreen.setFromAxisAngle(yAxis, -yaw0));
+  } else camera.rotation.set(-THREE.MathUtils.degToRad(+$("pitch").value), 0, 0);
+  $("pitch").disabled = $("gyro").checked && !!orient;
+}
+
+/* ================= EMPEZAR / MENÚ / AR REAL ================= */
+let wake = null;
+function begin() {
+  playing = true; audio(); $("setup").hidden = true; grid.visible = false;
+  navigator.wakeLock?.request("screen").then(w => wake = w).catch(() => {});
+  while (pending.length) onLive(pending.shift());
+}
+function showMenu() {
+  playing = false; clearTimeout(menuTimer); pointers.forEach(s => clearTimeout(s.hold)); pointers.clear();
+  for (const p of people) if (p.state === "held") { p.state = "air"; p.vel.set(0, 0, 0); }
+  if (xrSession) xrSession.end();
+  $("setup").hidden = false; grid.visible = true; wake?.release(); wake = null;
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && playing) navigator.wakeLock?.request("screen").then(w => wake = w).catch(() => {}); });
+$("start").addEventListener("click", async () => {
+  audio(); if ($("gyro").checked) askGyro(); yaw0 = null;
+  if (!stream) await startCamera();
+  document.documentElement.requestFullscreen?.().catch(() => {});
+  begin();
+});
+
+/* AR real (WebXR, Android con Chrome): detecta superficies */
+let placed = false, hitSource = null;
+const reticle = new THREE.Mesh(new THREE.RingGeometry(0.07, 0.09, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff8fe6 }));
+reticle.matrixAutoUpdate = false; reticle.visible = false; scene.add(reticle);
+navigator.xr?.isSessionSupported("immersive-ar").then(ok => { $("xrBtn").hidden = !ok; }).catch(() => {});
+$("xrBtn").addEventListener("click", async () => {
+  audio(); stream?.getTracks().forEach(t => t.stop()); stream = null; $("camBtn").textContent = "Activar cámara";
+  try {
+    renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType("local");
+    const session = await navigator.xr.requestSession("immersive-ar", { requiredFeatures: ["hit-test"], optionalFeatures: ["dom-overlay"], domOverlay: { root: ov } });
+    await renderer.xr.setSession(session);
+    xrSession = session; placed = false; world.visible = false; $("cam").hidden = true;
+    const viewer = await session.requestReferenceSpace("viewer");
+    hitSource = await session.requestHitTestSource({ space: viewer });
+    begin();
+    const hint = document.createElement("div"); hint.className = "bubble"; hint.id = "hint"; hint.textContent = "Apunta al piso o la mesa y toca cuando salga el aro";
+    hint.style.transform = "translate(50vw,40vh) translate(-50%,0)"; ov.append(hint);
+    session.addEventListener("select", () => {
+      if (placed || !reticle.visible) return;
+      world.position.setFromMatrixPosition(reticle.matrix);
+      const c = renderer.xr.getCamera().position; world.rotation.set(0, Math.atan2(c.x - world.position.x, c.z - world.position.z), 0);
+      props.forEach((o, i) => { const a = Math.PI + (i - (props.length - 1) / 2) * 0.75; o.pos.set(Math.sin(a) * 1.5, 0, Math.cos(a) * 1.5); });
+      for (const p of people) { p.pos.set(rnd(-0.8, 0.8), 1.5, rnd(-0.4, 0.8)); p.vel.set(0, 0, 0); p.state = "air"; p.goal = p.target = null; }
+      setTimeout(() => { placed = true; }, 250); world.visible = true; reticle.visible = false; hint.remove();
+    });
+    session.addEventListener("end", () => {
+      xrSession = null; hitSource = null; placed = false; reticle.visible = false; world.visible = true; world.position.set(0, 0, 0); world.rotation.set(0, 0, 0);
+      $("cam").hidden = false; hint.remove(); renderer.xr.enabled = false; resize();
+      if ($("setup").hidden) showMenu(); startCamera();
+    });
+  } catch (e) { status("No se pudo abrir el AR real (" + e.name + "). Usa EMPEZAR."); startCamera(); }
+});
+
+/* ================= BUCLE ================= */
+// casillas → metros en AR real
+const XR_SCALE = 0.3;
+let last = performance.now(), screenT = 0;
+updateCamera(); camera.updateMatrixWorld();
+document.querySelectorAll("[data-obj]").forEach((c, i) => {
+  if (!c.checked) return; setObject(c.dataset.obj, true);
+  const o = props[props.length - 1], spot = floorAt([-0.55, 0.55, 0][i] ?? 0.2, [0.05, 0.05, 0.1][i] ?? -0.3);
+  if (spot) o.pos.set(spot.x, 0, spot.z);
+});
+for (const n of ["Pixi", "Momo", "Tito"]) addPerson(n);
+
+renderer.setAnimationLoop((time, frame) => {
+  const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (xrSession) {
+    world.scale.setScalar(XR_SCALE * +$("size").value);
+    if (!placed && frame && hitSource) {
+      const hit = frame.getHitTestResults(hitSource)[0];
+      reticle.visible = !!hit;
+      if (hit) reticle.matrix.fromArray(hit.getPose(renderer.xr.getReferenceSpace()).transform.matrix);
+    }
+  } else updateCamera();
+  if (playing && $("demo").checked && now > demoNext) {
+    demoNext = now + rnd(3500, 6500);
+    const [name, text] = pick(DEMO);
+    onLive(Math.random() < 0.12 ? { type: "gift", id: "demo-" + name, name, gift: "Rose", count: 3 } : { type: "chat", id: "demo-" + name, name, text });
+  }
+  if (!xrSession || placed) {
+    for (const p of people) updatePerson(p, dt, now);
+    for (const o of props) { o.g.position.copy(o.pos); o.sh.position.x = o.pos.x; o.sh.position.z = o.pos.z; o.mixer?.update(dt); }
+  }
+  if (now - screenT > 80) { screenT = now; paintScreens(now / 1000); }
+  ov.querySelectorAll(".tag").forEach(t => t.style.visibility = xrSession && !placed ? "hidden" : "");
+  renderer.render(scene, camera);
+  if (!xrSession || placed) placeLabels(now);
+});
+</script>
+</body>
+</html>
